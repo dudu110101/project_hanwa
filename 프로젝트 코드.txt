@@ -1,0 +1,1125 @@
+메인화면
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Drawing;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace project_hanwa
+{
+    public partial class Main : Form
+    {
+        public Main()
+        {
+            InitializeComponent();
+        }
+
+        private void btn_adsale_Click(object sender, EventArgs e)
+        {
+            GameSelect select = new GameSelect();
+            select.ShowDialog();
+        }
+
+        private void btn_Exit_Click(object sender, EventArgs e)
+        {
+            Application.Exit();
+        }
+
+        private void btn_guide_Click(object sender, EventArgs e)
+        {
+            homestatue hs = new homestatue();
+            hs.ShowDialog();
+        }
+
+        private void btn_saleck_Click(object sender, EventArgs e)
+        {
+            precheck pk = new precheck();
+            pk.ShowDialog();
+        }
+
+        private void btn_admin_Click(object sender, EventArgs e)
+        {
+            string inputPw = Microsoft.VisualBasic.Interaction.InputBox("관리자 비밀번호를 입력해 주세요.", "관리자 인증", "");
+
+
+            if (string.IsNullOrEmpty(inputPw)) return;
+
+
+            if (inputPw == "정원형")
+            {
+                MessageBox.Show("관리자 인증에 성공하였습니다.", "인증 성공", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+
+                Admin ad = new Admin();
+                ad.ShowDialog();
+            }
+            else
+            {
+                MessageBox.Show("비밀번호가 올바르지 않습니다.", "인증 실패", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void btn_event3_Click(object sender, EventArgs e)
+        {
+            MessageBox.Show($"[VIP 무료 관람권] 발견!! \n 쿠폰코드 : 교수님짱!");
+        }
+    }
+}
+관리자화면
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Drawing;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace project_hanwa
+{
+    public partial class Admin : Form
+    {
+        public Admin()
+        {
+            InitializeComponent();
+        }
+
+        private void Admin_Load(object sender, EventArgs e)
+        {
+            LoadData();
+        }
+
+        private void btn_delete_Click(object sender, EventArgs e)
+        {
+            if (dgv_reservations.CurrentRow == null)
+            {
+                MessageBox.Show("취소할 예매 내역을 목록에서 선택해 주세요.", "알림", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string code = dgv_reservations.CurrentRow.Cells["ReserveCode"].Value?.ToString() ?? "";
+
+            if (string.IsNullOrEmpty(code)) return;
+
+            DialogResult result = MessageBox.Show($"예매번호 [{code}] 내역을 정말로 취소(삭제)하시겠습니까?",
+                                                  "예매 취소 확인", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+
+            if (result == DialogResult.Yes)
+            {
+                
+                ReservationManager.ReservationList.RemoveAll(r => r.ReserveCode == code);
+
+                ReservationManager.SaveToFile();
+
+                MessageBox.Show($"예매번호 [{code}] 건이 성공적으로 취소되었습니다.", "완료", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+                LoadData();
+            }
+        }
+
+        private void btn_search_Click(object sender, EventArgs e)
+        {
+            LoadData(tb_search.Text);
+        }
+
+        private void btn_refresh_Click(object sender, EventArgs e)
+        {
+            tb_search.Clear();
+            LoadData();
+        }
+
+        private void btn_close_Click(object sender, EventArgs e)
+        {
+            this.Close();
+        }
+        private void LoadData(string searchKeyword = "")
+        {
+            var list = ReservationManager.ReservationList;
+
+
+            if (!string.IsNullOrWhiteSpace(searchKeyword))
+            {
+                string keyword = searchKeyword.Trim().ToUpper();
+
+                list = list.Where(r => (r.ReserveCode != null && r.ReserveCode.ToUpper().Contains(keyword)) ||
+                                       (r.Match != null && r.Match.ToUpper().Contains(keyword)) ||
+                                       (r.Zone != null && r.Zone.ToUpper().Contains(keyword)) ||
+                                       (r.Seats != null && r.Seats.ToUpper().Contains(keyword))).ToList();
+            }
+
+
+            dgv_reservations.DataSource = null;
+            dgv_reservations.DataSource = list;
+
+           
+            SetGridHeader();
+
+            
+            UpdateStats();
+        }
+
+        
+        private void SetGridHeader()
+        {
+            if (dgv_reservations.Columns["ReserveCode"] != null) dgv_reservations.Columns["ReserveCode"].HeaderText = "예매번호";
+            if (dgv_reservations.Columns["Match"] != null) dgv_reservations.Columns["Match"].HeaderText = "경기 일정";
+            if (dgv_reservations.Columns["Zone"] != null) dgv_reservations.Columns["Zone"].HeaderText = "구역";
+            if (dgv_reservations.Columns["Seats"] != null) dgv_reservations.Columns["Seats"].HeaderText = "좌석";
+            if (dgv_reservations.Columns["Adult"] != null) dgv_reservations.Columns["Adult"].HeaderText = "성인";
+            if (dgv_reservations.Columns["Youth"] != null) dgv_reservations.Columns["Youth"].HeaderText = "청소년";
+            if (dgv_reservations.Columns["TotalPrice"] != null) dgv_reservations.Columns["TotalPrice"].HeaderText = "결제금액";
+            if (dgv_reservations.Columns["ReserveDate"] != null) dgv_reservations.Columns["ReserveDate"].HeaderText = "결제일시";
+        }
+
+        
+        private void UpdateStats()
+        {
+            int totalCount = ReservationManager.ReservationList.Count;
+            int totalRevenue = ReservationManager.ReservationList.Sum(r => r.TotalPrice);
+
+            if (lbl_stats != null)
+            {
+                lbl_stats.Text = $"📊 [관리 현황] 총 예매 건수: {totalCount}건 | 누적 총 매출: {totalRevenue:N0}원";
+            }
+        }
+    }
+}
+경기장 정보화면
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Drawing;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace project_hanwa
+{
+    public partial class homestatue : Form
+    {
+        public homestatue()
+        {
+            InitializeComponent();
+        }
+
+        private void button1_Click(object sender, EventArgs e)
+        {
+            Close();
+        }
+
+        private void btn_event2_Click(object sender, EventArgs e)
+        {
+            MessageBox.Show($"[꺼드럭 꺼드럭 50% 할인쿠폰] 발견!! \n 쿠폰코드 : 꺼드럭보이");
+        }
+    }
+}
+예매확인화면
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Drawing;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace project_hanwa
+{
+    public partial class precheck : Form
+    {
+        public precheck()
+        {
+            InitializeComponent();
+        }
+
+        private void btn_preout_Click(object sender, EventArgs e)
+        {
+            Close();
+        }
+
+        private void btn_precheck_Click(object sender, EventArgs e)
+        {
+            string inputCode = tb_pre.Text.Trim().ToUpper();
+
+            // 2. 공백 체크
+            if (string.IsNullOrEmpty(inputCode))
+            {
+                MessageBox.Show("예매번호를 입력해 주세요.", "알림", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                tb_pre.Focus();
+                return;
+            }
+
+            // 3. 저장된 리스트에서 예매번호 검색
+            ReservationInfo? found = ReservationManager.ReservationList
+                .Find(r => r.ReserveCode.ToUpper() == inputCode);
+
+            // 4. 검색 결과 처리
+            if (found != null)
+            {
+                // 영수증 형식 내역 출력
+                string receiptText = $"[ 예매 상세 영수증 ]\n" +
+                                     $"=============================\n" +
+                                     $"• 예매 번호 : {found.ReserveCode}\n" +
+                                     $"• 경기 일정 : {found.Match}\n" +
+                                     $"• 관람 구역 : {found.Zone}\n" +
+                                     $"• 선택 좌석 : {found.Seats}\n" +
+                                     $"• 관람 인원 : 성인 {found.Adult}명, 청소년 {found.Youth}명 (총 {found.Adult + found.Youth}명)\n" +
+                                     $"------------------------------------------\n" +
+                                     $"★ 총 결제 금액 : {found.TotalPrice:N0} 원\n" +
+                                     $"• 결제 일시 : {found.ReserveDate:yyyy-MM-dd HH:mm:ss}\n" +
+                                     $"=============================\n\n" +
+                                     $"즐거운 관람 되시기 바랍니다!";
+
+                MessageBox.Show(receiptText, "예매 내역 확인", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                this.Close();
+            }
+            else
+            {
+                MessageBox.Show("입력하신 예매번호와 일치하는 내역이 없습니다.\n번호를 다시 확인해 주세요.",
+                                "조회 실패", MessageBoxButtons.OK, MessageBoxIcon.Error);
+
+                tb_pre.SelectAll();
+                tb_pre.Focus();
+            }
+        }
+    }
+}
+게임선택 화면
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Drawing;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace project_hanwa
+{
+    public partial class GameSelect : Form
+    {
+        public GameSelect()
+        {
+            InitializeComponent();
+        }
+
+        private void btn_out_Click(object sender, EventArgs e)
+        {
+            Close();
+        }
+        private void OpenSeatForm(object sender)
+        {
+            if (sender is Button btn)
+            {
+                // 버튼 텍스트의 줄바꿈(\r\n 또는 \n)을 띄어쓰기 한 칸으로 바꿉니다.
+                // 예: "한화 vs 기아\n2026.08.18\n18:30" 
+                //  -> "한화 vs 기아 2026.08.18 18:30"
+                string rawText = btn.Text;
+                string cleanMatchInfo = rawText.Replace("\r\n", " ").Replace("\n", " ").Trim();
+
+                this.Hide();
+
+                // 정리된 경기 정보를 Seat 폼으로 전달!
+                Seat st = new Seat(cleanMatchInfo);
+                st.ShowDialog();
+
+                this.Close();
+            }
+        }
+
+        private void btn_kia_Click(object sender, EventArgs e) => OpenSeatForm(sender);
+        private void btn_lg_Click(object sender, EventArgs e) => OpenSeatForm(sender);
+        private void btn_nc_Click(object sender, EventArgs e) => OpenSeatForm(sender);
+        private void btn_kt_Click(object sender, EventArgs e) => OpenSeatForm(sender);
+
+    }
+}
+좌석 선택화면
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Drawing;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace project_hanwa
+{
+    public partial class Seat : Form
+    {
+        List<string> selectedSeats = new List<string>();
+        private string selectedMatch = "한화 이글스 경기";
+
+        public Seat()
+        {
+            InitializeComponent();
+            AttachSeatEvents();
+            this.Shown += Seat_Shown;
+        }
+
+        public Seat(string matchTitle)
+        {
+            InitializeComponent();
+            AttachSeatEvents();
+            this.selectedMatch = matchTitle;
+            this.Shown += Seat_Shown;
+        }
+
+        private void Seat_Shown(object? sender, EventArgs e)
+        {
+            DisableReservedSeats();
+        }
+
+        private void DisableReservedSeats()
+        {
+            foreach (TabPage page in tabC.TabPages)
+            {
+                List<string> zoneReservedSeats = ReservationManager.ReservationList
+                    .Where(r => r.Match == selectedMatch && r.Zone.Contains(page.Text))
+                    .SelectMany(r => r.Seats.Split(new string[] { " ", "/", "," }, StringSplitOptions.RemoveEmptyEntries))
+                    .Select(s => s.Trim())
+                    .ToList();
+
+                DisableSeatsInControlContainer(page, zoneReservedSeats);
+            }
+        }
+
+        private void DisableSeatsInControlContainer(Control container, List<string> reservedSeats)
+        {
+            foreach (Control ctrl in container.Controls)
+            {
+                if (ctrl is Button btn && btn != btn_Back && btn != btn_pre)
+                {
+                    if (reservedSeats.Contains(btn.Text.Trim()))
+                    {
+                        btn.Enabled = false;
+                        btn.BackColor = Color.Crimson;
+                        btn.ForeColor = Color.White;
+                        btn.FlatStyle = FlatStyle.Flat;
+                        btn.FlatAppearance.BorderSize = 0;
+                    }
+                }
+
+                if (ctrl.HasChildren)
+                {
+                    DisableSeatsInControlContainer(ctrl, reservedSeats);
+                }
+            }
+        }
+
+        private void AttachSeatEvents()
+        {
+            foreach (TabPage page in tabC.TabPages)
+            {
+                BindButtonsInControl(page);
+            }
+        }
+
+        private void BindButtonsInControl(Control parent)
+        {
+            foreach (Control ctrl in parent.Controls)
+            {
+                if (ctrl is Button btn)
+                {
+                    if (btn != btn_Back && btn != btn_pre)
+                    {
+                        btn.FlatStyle = FlatStyle.Flat;
+                        btn.FlatAppearance.BorderSize = 0;
+
+                        btn.Click -= btnSeat_Click;
+                        btn.Click += btnSeat_Click;
+                    }
+                }
+                if (ctrl.HasChildren)
+                {
+                    BindButtonsInControl(ctrl);
+                }
+            }
+        }
+
+        private void btn_Back_Click(object sender, EventArgs e)
+        {
+            Close();
+        }
+
+        private void num_adult_ValueChanged(object sender, EventArgs e)
+        {
+            CheckMaxPeople(num_adult);
+            CalculateTotal();
+        }
+
+        private void num_youth_ValueChanged(object sender, EventArgs e)
+        {
+            CheckMaxPeople(num_youth);
+            CalculateTotal();
+        }
+
+        private void CheckMaxPeople(NumericUpDown currentNum)
+        {
+            string currentTab = tabC.SelectedTab.Text;
+            int totalPeople = (int)num_adult.Value + (int)num_youth.Value;
+
+            // 1. 중앙 / 잔디 : 최대 4명
+            if (currentTab.Contains("중앙") || currentTab.Contains("잔디"))
+            {
+                if (totalPeople > 4)
+                {
+                    MessageBox.Show($"[{currentTab}] 구역은 한 번에 최대 4명까지만 예매 가능합니다.",
+                                    "인원 제한", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    currentNum.Value -= 1;
+                    return;
+                }
+            }
+            // 2. 1루 / 3루 : 최대 25명
+            else if (currentTab.Contains("1루") || currentTab.Contains("3루"))
+            {
+                if (totalPeople > 25)
+                {
+                    MessageBox.Show($"[{currentTab}] 구역은 한 번에 최대 25명까지만 예매 가능합니다.",
+                                    "인원 제한", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    currentNum.Value -= 1;
+                    return;
+                }
+            }
+            // 3. 외야 : 최대 20명
+            else if (currentTab.Contains("외야"))
+            {
+                if (totalPeople > 20)
+                {
+                    MessageBox.Show($"[{currentTab}] 구역은 한 번에 최대 20명까지만 예매 가능합니다.",
+                                    "인원 제한", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    currentNum.Value -= 1;
+                    return;
+                }
+            }
+
+            // 선택한 인원수가 기존에 골라둔 좌석 수보다 적어지면 선택 초기화
+            if (totalPeople < selectedSeats.Count)
+            {
+                ResetSeatSelection();
+            }
+        }
+
+        private void btnSeat_Click(object? sender, EventArgs e)
+        {
+            Button? btn = sender as Button;
+            if (btn == null) return;
+
+            int totalPeople = (int)num_adult.Value + (int)num_youth.Value;
+
+            if (totalPeople == 0)
+            {
+                MessageBox.Show("관람 인원을 먼저 선택해 주세요!", "알림", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string currentTab = tabC.SelectedTab.Text;
+
+            if (currentTab.Contains("중앙") || currentTab.Contains("잔디"))
+            {
+                if (btn.FlatAppearance.BorderSize == 3)
+                {
+                    btn.FlatAppearance.BorderSize = 0;
+                    selectedSeats.Remove(btn.Text);
+                }
+                else
+                {
+                    ResetTabSeatBorders(tabC.SelectedTab);
+                    selectedSeats.Clear();
+
+                    btn.FlatAppearance.BorderSize = 3;
+                    btn.FlatAppearance.BorderColor = Color.Orange;
+                    selectedSeats.Add(btn.Text);
+                }
+            }
+            else // 1루, 3루, 외야 구역 (설정한 인원수만큼 여러 개 클릭 가능)
+            {
+                if (btn.FlatAppearance.BorderSize == 3) // 이미 누른 좌석 해제
+                {
+                    btn.FlatAppearance.BorderSize = 0;
+                    selectedSeats.Remove(btn.Text);
+                }
+                else // 새 좌석 클릭
+                {
+                    if (selectedSeats.Count >= totalPeople)
+                    {
+                        MessageBox.Show($"선택하신 인원수({totalPeople}명)만큼만 좌석을 선택할 수 있습니다.",
+                                        "알림", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+
+                    btn.FlatAppearance.BorderSize = 3;
+                    btn.FlatAppearance.BorderColor = Color.Orange;
+                    selectedSeats.Add(btn.Text);
+                }
+            }
+            CalculateTotal();
+        }
+
+        private void ResetTabSeatBorders(Control parent)
+        {
+            foreach (Control ctrl in parent.Controls)
+            {
+                if (ctrl is Button btn)
+                {
+                    if (btn.Enabled)
+                    {
+                        btn.FlatAppearance.BorderSize = 0;
+                    }
+                }
+                if (ctrl.HasChildren)
+                {
+                    ResetTabSeatBorders(ctrl);
+                }
+            }
+        }
+
+        private void tabC_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            num_adult.Value = 0;
+            num_youth.Value = 0;
+            ResetSeatSelection();
+            CalculateTotal();
+        }
+
+        private void ResetSeatSelection()
+        {
+            selectedSeats.Clear();
+            foreach (TabPage page in tabC.TabPages)
+            {
+                ResetSeatSelectionInControl(page);
+            }
+        }
+
+        private void ResetSeatSelectionInControl(Control parent)
+        {
+            foreach (Control ctrl in parent.Controls)
+            {
+                if (ctrl is Button btn)
+                {
+                    if (btn.Enabled)
+                    {
+                        btn.FlatAppearance.BorderSize = 0;
+                    }
+                }
+                if (ctrl.HasChildren)
+                {
+                    ResetSeatSelectionInControl(ctrl);
+                }
+            }
+        }
+
+        private void CalculateTotal()
+        {
+            int adultCount = (int)num_adult.Value;
+            int youthCount = (int)num_youth.Value;
+            int totalPeople = adultCount + youthCount;
+
+            string currentTab = tabC.SelectedTab.Text;
+
+            int adultPrice = 15000;
+            int youthPrice = 10000;
+
+            if (currentTab.Contains("중앙"))
+            {
+                adultPrice = 30000;
+                youthPrice = 20000;
+            }
+            else if (currentTab.Contains("잔디"))
+            {
+                adultPrice = 25000;
+                youthPrice = 15000;
+            }
+
+            int adultTotal = adultCount * adultPrice;
+            int youthTotal = youthCount * youthPrice;
+            int grandTotal = adultTotal + youthTotal;
+
+            StringBuilder sb = new StringBuilder();
+
+            sb.AppendLine($"[ {currentTab} ]");
+
+            if (selectedSeats.Count > 0)
+            {
+                string seatListStr = string.Join(" ", selectedSeats);
+                sb.AppendLine($"• 선택 좌석: {seatListStr} ({selectedSeats.Count}석)");
+            }
+            else
+            {
+                sb.AppendLine("• 선택 좌석: 없음");
+            }
+
+            sb.AppendLine("--------------------------------");
+
+            if (adultCount > 0)
+            {
+                sb.AppendLine($"• 성인 {adultCount}명 : {adultTotal:N0}원");
+            }
+            if (youthCount > 0)
+            {
+                sb.AppendLine($"• 청소년 {youthCount}명 : {youthTotal:N0}원");
+            }
+            if (totalPeople == 0)
+            {
+                sb.AppendLine("• 인원을 선택해 주세요.");
+            }
+
+            sb.AppendLine("--------------------------------");
+            sb.AppendLine($"★ 총 결제 금액: {grandTotal:N0}원");
+
+            txt_price.Text = sb.ToString();
+        }
+
+        private void btn_pre_Click(object sender, EventArgs e)
+        {
+            int totalPeople = (int)num_adult.Value + (int)num_youth.Value;
+
+            if (totalPeople == 0)
+            {
+                MessageBox.Show("관람 인원을 먼저 선택해 주세요!", "알림", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string currentTab = tabC.SelectedTab.Text;
+
+            // ★ 핵심 수정: 구역별로 좌석 선택 개수 다르게 검사
+            if (currentTab.Contains("중앙") || currentTab.Contains("잔디"))
+            {
+                if (selectedSeats.Count != 1)
+                {
+                    MessageBox.Show($"[{currentTab}] 구역은 좌석(구역)을 1개 선택해 주세요.",
+                                    "알림", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+            }
+            else // 1루, 3루, 외야
+            {
+                if (selectedSeats.Count != totalPeople)
+                {
+                    MessageBox.Show($"선택하신 인원수({totalPeople}명)에 맞게 좌석을 선택해 주세요.\n(현재 선택된 좌석: {selectedSeats.Count}개)",
+                                    "알림", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+            }
+
+            string seatListStr = string.Join(" ", selectedSeats);
+            int adult = (int)num_adult.Value;
+            int youth = (int)num_youth.Value;
+
+            int adultPrice = currentTab.Contains("중앙") ? 30000 : (currentTab.Contains("잔디") ? 25000 : 15000);
+            int youthPrice = currentTab.Contains("중앙") ? 20000 : (currentTab.Contains("잔디") ? 15000 : 10000);
+            int total = (adult * adultPrice) + (youth * youthPrice);
+
+            this.Hide();
+
+            Pay pay = new Pay(selectedMatch, currentTab, seatListStr, adult, youth, total);
+            pay.ShowDialog();
+
+            this.Close();
+        }
+
+        private void btn_event1_Click(object sender, EventArgs e)
+        {
+            MessageBox.Show($"[관리자 친구 10% 할인쿠폰] 발견!! \n 쿠폰코드 : 승환이짱");
+        }
+    }
+}
+결제화면
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Drawing;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace project_hanwa
+{
+    public partial class Pay : Form
+    {
+        private string matchInfo;
+        private string zoneInfo;
+        private string seatInfo;
+        private int adultCount;
+        private int youthCount;
+        private int totalPrice;
+
+        private Label lbl_summary = new Label();
+        private int discountAmount = 0;
+        private bool isCouponApplied = false;
+
+        public Pay()
+        {
+            InitializeComponent();
+            InitPayForm();
+        }
+
+        public Pay(string match, string zone, string seats, int adult, int youth, int price)
+        {
+            InitializeComponent();
+
+            this.matchInfo = match;
+            this.zoneInfo = zone;
+            this.seatInfo = seats;
+            this.adultCount = adult;
+            this.youthCount = youth;
+            this.totalPrice = price;
+
+            InitPayForm();
+        }
+
+        private void InitPayForm()
+        {
+            comboBox1.Items.Clear();
+            comboBox1.Items.Add("신용/체크카드");
+            comboBox1.Items.Add("현금결제");
+            comboBox1.Items.Add("간편결제");
+            comboBox1.DropDownStyle = ComboBoxStyle.DropDownList;
+
+            if (radioBt_agree != null)
+            {
+                radioBt_agree.Checked = false;
+            }
+
+            SetupPanelSummary();
+        }
+
+        private void SetupPanelSummary()
+        {
+            panel1.Controls.Clear();
+
+            lbl_summary.Dock = DockStyle.Fill;
+            lbl_summary.AutoSize = false;
+            lbl_summary.TextAlign = ContentAlignment.TopLeft;
+            lbl_summary.Font = new Font("맑은 고딕", 10F, FontStyle.Regular);
+            lbl_summary.Padding = new Padding(15);
+
+            string game = string.IsNullOrEmpty(matchInfo) ? "한화 이글스 경기" : matchInfo;
+            string zone = string.IsNullOrEmpty(zoneInfo) ? "선택 구역" : zoneInfo;
+            string seats = string.IsNullOrEmpty(seatInfo) ? "없음" : seatInfo;
+
+            // ★ [수정] 최종 결제 금액 = 원래 금액 - 할인 금액
+            int finalPrice = totalPrice - discountAmount;
+            if (finalPrice < 0) finalPrice = 0;
+
+            string infoText = $"[ 예매 내역 상세 ]\n" +
+                             $"------------------------------------------\n" +
+                             $"• 경기 일정 : {game}\n" +
+                             $"• 예매 구역 : {zone}\n" +
+                             $"• 선택 좌석 : {seats}\n" +
+                             $"• 관람 인원 : 성인 {adultCount}명, 청소년 {youthCount}명 (총 {adultCount + youthCount}명)\n" +
+                             $"------------------------------------------\n" +
+                             $"• 총 주문 금액 : {totalPrice:N0} 원\n" +
+                             $"• 쿠폰 할인 : -{discountAmount:N0} 원\n" +
+                             $"• 최종 결제 금액 : {finalPrice:N0} 원";
+
+            lbl_summary.Text = infoText;
+            panel1.Controls.Add(lbl_summary);
+        }
+
+        private void btn_cancel_Click(object sender, EventArgs e)
+        {
+            Close();
+        }
+
+        private void comboBox1_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            listBox1.Items.Clear();
+
+            if (comboBox1.SelectedItem == null) return;
+
+            string selectedPayMethod = comboBox1.SelectedItem.ToString() ?? "";
+
+            switch (selectedPayMethod)
+            {
+                case "신용/체크카드":
+                    listBox1.Items.Add("현대카드");
+                    listBox1.Items.Add("삼성카드");
+                    listBox1.Items.Add("NH농협카드");
+                    break;
+
+                case "현금결제":
+                    listBox1.Items.Add("무통장입금 (계좌이체)");
+                    listBox1.Items.Add("현장 현금결제");
+                    break;
+
+                case "간편결제":
+                    listBox1.Items.Add("삼성페이");
+                    listBox1.Items.Add("카카오페이");
+                    listBox1.Items.Add("네이버페이");
+                    break;
+            }
+
+            if (listBox1.Items.Count > 0)
+            {
+                listBox1.SelectedIndex = 0;
+            }
+
+
+            if (radioBt_agree != null)
+            {
+                if (selectedPayMethod == "현금결제")
+                {
+                    radioBt_agree.Checked = false;
+                    radioBt_agree.Enabled = false;
+                }
+                else
+                {
+                    radioBt_agree.Enabled = true;
+                }
+            }
+        }
+
+        private void btn_pay_Click(object sender, EventArgs e)
+        {
+            if (comboBox1.SelectedIndex == -1)
+            {
+                MessageBox.Show("결제 수단(신용카드/현금/간편결제)을 선택해 주세요.", "알림", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                comboBox1.Focus();
+                return;
+            }
+
+            if (listBox1.SelectedIndex == -1)
+            {
+                MessageBox.Show("상세 결제 수단을 선택해 주세요.", "알림", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                listBox1.Focus();
+                return;
+            }
+
+            string selectedPayMethod = comboBox1.SelectedItem?.ToString() ?? "";
+            if (selectedPayMethod != "현금결제")
+            {
+                if (radioBt_agree != null && !radioBt_agree.Checked)
+                {
+                    MessageBox.Show("개인정보 이용동의에 동의하셔야 결제가 진행됩니다.", "동의 필요", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    radioBt_agree.Focus();
+                    return;
+                }
+            }
+
+            string reserveCode = ReservationManager.GenerateReservationCode();
+
+           
+            int finalPrice = totalPrice - discountAmount;
+            if (finalPrice < 0) finalPrice = 0;
+
+            ReservationInfo newInfo = new ReservationInfo
+            {
+                ReserveCode = reserveCode,
+                Match = string.IsNullOrEmpty(matchInfo) ? "한화 이글스 경기" : matchInfo,
+                Zone = string.IsNullOrEmpty(zoneInfo) ? "선택 구역" : zoneInfo,
+                Seats = string.IsNullOrEmpty(seatInfo) ? "선택 좌석" : seatInfo,
+                Adult = adultCount,
+                Youth = youthCount,
+                TotalPrice = finalPrice, 
+                ReserveDate = DateTime.Now
+            };
+
+            ReservationManager.ReservationList.Add(newInfo);
+            ReservationManager.SaveToFile();
+
+            string selectedCompany = listBox1.SelectedItem?.ToString() ?? "";
+
+            
+            MessageBox.Show($"[{selectedCompany}] (으)로 {finalPrice:N0}원 결제가 성공적으로 \n완료되었습니다!\n\n" +
+                            $"★ 고객님의 예매번호: [{reserveCode}]\n" +
+                            $"[예매 확인] 메뉴에서 위 번호로 내역 조회가 가능합니다.",
+                            "결제 완료", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+            this.DialogResult = DialogResult.OK;
+            this.Close();
+        }
+
+        private void btn_applyCoupon_Click(object sender, EventArgs e)
+        {
+            if (isCouponApplied)
+            {
+                MessageBox.Show("이미 쿠폰이 적용되었습니다.", "알림", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            
+            string inputCoupon = tb_coupon.Text.Trim().ToUpper();
+
+            if (string.IsNullOrEmpty(inputCoupon))
+            {
+                MessageBox.Show("쿠폰 번호를 입력해 주세요.", "알림", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            
+            if (inputCoupon == "승환이짱") 
+            {
+                discountAmount = (int)(totalPrice * 0.1);
+                isCouponApplied = true;
+                MessageBox.Show($"[관리자 친구 10% 할인쿠폰]이 적용되어 {discountAmount:N0}원 할인되었습니다!", "쿠폰 적용 성공", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            else if (inputCoupon == "꺼드럭보이") 
+            {
+                discountAmount = (int)(totalPrice * 0.5);
+                isCouponApplied = true;
+                MessageBox.Show($"[꺼드럭 꺼드럭 50% 할인쿠폰]이 적용되어 {discountAmount:N0}원 할인되었습니다!", "쿠폰 적용 성공", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            else if (inputCoupon == "교수님짱!")
+            {
+                discountAmount = totalPrice;
+                isCouponApplied = true;
+                MessageBox.Show("[VIP 무료 관람권]이 적용되어 결제 금액이 0원이 되었습니다!", "쿠폰 적용 성공", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            else
+            {
+                MessageBox.Show("유효하지 않거나 기간이 만료된 쿠폰 번호입니다.", "쿠폰 오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            SetupPanelSummary();
+        }
+    }
+}
+예매정보 저장 및 처리 클래스
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms; 
+
+namespace project_hanwa
+{
+    public class ReservationInfo
+    {
+        public string ReserveCode { get; set; } = string.Empty;
+        public string Match { get; set; } = string.Empty;
+        public string Zone { get; set; } = string.Empty;
+        public string Seats { get; set; } = string.Empty;
+        public int Adult { get; set; }
+        public int Youth { get; set; }
+        public int TotalPrice { get; set; }
+        public DateTime ReserveDate { get; set; }
+    }
+
+    public static class ReservationManager
+    {
+        public static List<ReservationInfo> ReservationList = new List<ReservationInfo>();
+        private static string filePath = "reservations.csv";
+
+        public static string GenerateReservationCode()
+        {
+            Random rand = new Random();
+            string code;
+
+            do
+            {
+                char c1 = (char)rand.Next('A', 'Z' + 1);
+                char c2 = (char)rand.Next('A', 'Z' + 1);
+                int num = rand.Next(1000, 10000);
+
+                code = $"{c1}{c2}{num}";
+            }
+            while (ReservationList.Any(r => r.ReserveCode == code));
+
+            return code;
+        }
+        public static void SaveToFile()
+        {
+            try
+            {
+                using (StreamWriter sw = new StreamWriter(filePath, false, new UTF8Encoding(true)))
+                {
+                    sw.WriteLine("예매번호,경기일정,구역,좌석,성인,청소년,결제금액,결제일시");
+
+                    foreach (var r in ReservationList)
+                    {
+                        string line = $"{r.ReserveCode},{r.Match},{r.Zone},{r.Seats},{r.Adult},{r.Youth},{r.TotalPrice},{r.ReserveDate:yyyy-MM-dd HH:mm:ss}";
+                        sw.WriteLine(line);
+                    }
+                }
+            }
+            catch (IOException)
+            {
+                MessageBox.Show("파일 저장 실패: 'reservations.csv' 파일이 엑셀 등 다른 프로그램에서 열려 있는지 확인하고 닫아주세요.",
+                                "저장 오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"파일 저장 중 오류가 발생했습니다.\n오류 내용: {ex.Message}",
+                                "저장 오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+        
+        public static void LoadFromFile()
+        {
+            if (!File.Exists(filePath)) return;
+
+            try
+            {
+                ReservationList.Clear();
+                string[] lines = File.ReadAllLines(filePath, Encoding.UTF8);
+
+                for (int i = 1; i < lines.Length; i++)
+                {
+                    if (string.IsNullOrWhiteSpace(lines[i])) continue;
+
+                    string[] tokens = lines[i].Split(',');
+                    if (tokens.Length >= 8)
+                    {
+                        int.TryParse(tokens[4], out int adult);
+                        int.TryParse(tokens[5], out int youth);
+                        int.TryParse(tokens[6], out int totalPrice);
+                        DateTime.TryParse(tokens[7], out DateTime reserveDate);
+
+                        ReservationInfo info = new ReservationInfo
+                        {
+                            ReserveCode = tokens[0],
+                            Match = tokens[1],
+                            Zone = tokens[2],
+                            Seats = tokens[3],
+                            Adult = adult,
+                            Youth = youth,
+                            TotalPrice = totalPrice,
+                            ReserveDate = reserveDate
+                        };
+                        ReservationList.Add(info);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"기존 예매 내역 파일을 불러오는 중 오류가 발생했습니다.\n오류 내용: {ex.Message}",
+                                "불러오기 오류", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+    }
+}
+프로그램.cs
+namespace project_hanwa
+{
+    internal static class Program
+    {
+        /// <summary>
+        ///  The main entry point for the application.
+        /// </summary>
+        [STAThread]
+        static void Main()
+        {
+            // To customize application configuration such as set high DPI settings or default font,
+            // see https://aka.ms/applicationconfiguration.
+            ApplicationConfiguration.Initialize();
+            ReservationManager.LoadFromFile();
+            Application.Run(new Main());
+        }
+    }
+}
